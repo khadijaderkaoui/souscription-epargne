@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Souscription épargne — prototype v0</title>
+<meta name="claude:search" content="Prototype d’application de tri de dossiers de souscription d’épargne. On lance l’analyse d’un lot de dossiers fictifs, on voit la complétude, la relance du courtier, un résumé d’une page avec renvoi à la page source, le tri simple ou à examiner, puis la décision du gestionnaire et un tableau de bord. Ressemble à un outil de back-office d’assurance.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f5f3;--card:#fff;--tx:#17211e;--mut:#5b6762;--bd:#d9ddd9;--acc:#0f6e56;--accbg:#e1f5ee;--wbg:#faeeda;--wtx:#854f0b;--bbg:#fceberb;--btx:#a32d2d;color-scheme:light}
+:root{--bbg:#fceaea}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121715;--card:#1b2320;--tx:#e8eeeb;--mut:#9aa8a2;--bd:#2f3b37;--acc:#5dcaa5;--accbg:#12332a;--wbg:#3a2a10;--wtx:#fac775;--bbg:#3b1a1a;--btx:#f09595;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121715;--card:#1b2320;--tx:#e8eeeb;--mut:#9aa8a2;--bd:#2f3b37;--acc:#5dcaa5;--accbg:#12332a;--wbg:#3a2a10;--wtx:#fac775;--bbg:#3b1a1a;--btx:#f09595;color-scheme:dark}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--bd);background:var(--card)}
+h1{font-size:18px;margin:0;font-weight:600;flex:1 1 220px}
+h2{font-size:16px;margin:0 0 10px;font-weight:600}
+nav{display:flex;gap:4px}
+button{font:inherit;cursor:pointer;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:6px;padding:6px 12px}
+button:hover:not(:disabled){border-color:var(--acc)}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.on{background:var(--acc);color:var(--card);border-color:var(--acc)}
+button.pri{background:var(--acc);color:var(--card);border-color:var(--acc)}
+main{padding:20px;max-width:1200px;margin:0 auto}
+.grid{display:grid;grid-template-columns:320px 1fr;gap:20px;align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:16px;margin-bottom:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chips button{padding:3px 10px;font-size:13px}
+.item{display:block;width:100%;text-align:left;margin-bottom:6px;padding:10px 12px}
+.item.sel{border-color:var(--acc);background:var(--accbg)}
+.item small{display:block;color:var(--mut)}
+.b{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;background:var(--bg);color:var(--mut);margin-left:6px}
+.b.ok{background:var(--accbg);color:var(--acc)}.b.w{background:var(--wbg);color:var(--wtx)}.b.x{background:var(--bbg);color:var(--btx)}
+.row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--bd)}
+.row:last-child{border:0}
+.src{font-size:12px;padding:1px 8px;margin-left:8px;color:var(--acc)}
+pre{white-space:pre-wrap;font:inherit;background:var(--bg);padding:10px;border-radius:6px;margin:8px 0;border:1px solid var(--bd)}
+.view{border:1px dashed var(--acc);border-radius:8px;padding:12px;background:var(--accbg);margin-top:10px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.kpi div{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px}
+.kpi strong{display:block;font-size:26px;font-weight:600}
+.kpi span{color:var(--mut);font-size:13px}
+.bar{height:10px;border-radius:5px;background:var(--bd);overflow:hidden;margin:4px 0 10px}.bar i{display:block;height:100%;background:var(--acc)}
+.mut{color:var(--mut)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+</style></head>
+<body>
+<header><h1>Souscription épargne — prototype v0</h1>
+<nav id="nav"></nav>
+<button class="pri" id="run">Analyser le lot</button></header>
+<main id="app"></main>
+<script>
+const PIECES=[["identite","Pièce d’identité",3],["rib","RIB",8],["quest","Questionnaire profil",12],["just","Justificatifs",21],["sign","Signature",29]];
+const F=(t,p)=>({t,p});
+const D=[
+{id:"D-1042",client:"Camille Laurent",courtier:"Cabinet Morel",montant:45000,profil:"Équilibré",missing:[],flags:[]},
+{id:"D-1043",client:"Karim Benali",courtier:"Alpha Courtage",montant:120000,profil:"Dynamique",missing:[],flags:[F("Montant supérieur à 100 000 € : origine des fonds à lire",21),F("Profil dynamique pour un client de 67 ans : cohérence à vérifier",13)]},
+{id:"D-1044",client:"Sophie Martin",courtier:"Cabinet Morel",montant:30000,profil:"Prudent",missing:["rib"],flags:[]},
+{id:"D-1045",client:"Julien Petit",courtier:"Vauban Conseil",montant:80000,profil:"Équilibré",missing:["just","sign"],flags:[]},
+{id:"D-1046",client:"Nadia Haddad",courtier:"Alpha Courtage",montant:25000,profil:"Prudent",missing:[],flags:[]},
+{id:"D-1047",client:"Thomas Girard",courtier:"Vauban Conseil",montant:250000,profil:"Dynamique",missing:[],flags:[F("Adresse du justificatif différente de la pièce d’identité",21),F("Montant supérieur à 100 000 €",21)]},
+{id:"D-1048",client:"Léa Fontaine",courtier:"Cabinet Morel",montant:60000,profil:"Équilibré",missing:["quest"],flags:[]},
+{id:"D-1049",client:"Antoine Roux",courtier:"Alpha Courtage",montant:15000,profil:"Prudent",missing:[],flags:[]},
+{id:"D-1050",client:"Inès Moreau",courtier:"Vauban Conseil",montant:90000,profil:"Dynamique",missing:[],flags:[F("Horizon de placement de 2 ans, incompatible avec un profil dynamique",13)]},
+{id:"D-1051",client:"Paul Bernard",courtier:"Cabinet Morel",montant:52000,profil:"Équilibré",missing:[],flags:[]}];
+const S={tab:"dossiers",sel:"D-1042",filter:"all",done:false,view:null,dec:{},log:[]};
+const $=s=>document.querySelector(s);
+const eur=n=>n.toLocaleString("fr-FR")+" €";
+const complete=d=>!d.missing.length;
+const kind=d=>!complete(d)?"inc":d.flags.length?"close":"simple";
+const status=d=>S.dec[d.id]||(S.done?(complete(d)?"Prêt":"Relancé"):"Reçu");
+const now=()=>new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+const log=m=>S.log.unshift(now()+" — "+m);
+const lab=k=>PIECES.find(p=>p[0]==k)[1];
+const relance=d=>`Bonjour ${d.courtier},\n\nLe dossier ${d.id} de ${d.client} est incomplet. Pièces manquantes :\n${d.missing.map(k=>"- "+lab(k)).join("\n")}\n\nMerci de nous les transmettre pour ouvrir le contrat.\n\nService souscription épargne`;
+function extract(d,p){const f=d.flags.filter(x=>x.p==p);if(f.length)return f.map(x=>x.t).join(" ; ");
+const m={3:"Identité : "+d.client,8:"IBAN FR76 3000 •••• •••• 1234",12:"Profil déclaré : "+d.profil,13:"Horizon de placement : 8 ans",21:"Montant versé : "+eur(d.montant),29:"Signature du client présente"};
+return m[p]||"Contenu de la page non détaillé dans le prototype"}
+function src(p){return `<button class="src" onclick="S.view=${p};draw()">p. ${p}</button>`}
+function badge(d){if(!S.done)return'<span class="b">Reçu</span>';const k=kind(d);
+return k=="inc"?'<span class="b x">Incomplet</span>':k=="simple"?'<span class="b ok">Simple</span>':'<span class="b w">À regarder</span>'}
+function setSel(id){S.sel=id;S.view=null;draw()}
+function setF(f){S.filter=f;draw()}
+function setTab(t){S.tab=t;draw()}
+function decide(id,v){S.dec[id]=v;const d=D.find(x=>x.id==id);log(`Gestionnaire : ${v.toLowerCase()} — ${d.id} ${d.client}`);draw()}
+$("#run").onclick=()=>{if(S.done)return;S.done=true;log("Analyse du lot : "+D.length+" dossiers");
+D.filter(d=>!complete(d)).forEach(d=>log(`Relance envoyée à ${d.courtier} pour ${d.id} (manque : ${d.missing.map(lab).join(", ")})`));
+D.filter(d=>kind(d)=="simple").length&&log(D.filter(d=>kind(d)=="simple").length+" dossiers simples, "+D.filter(d=>kind(d)=="close").length+" à regarder de près");
+$("#run").disabled=true;$("#run").textContent="Lot analysé";draw()};
+function list(){const fs=[["all","Tous"],["inc","Incomplets"],["simple","Simples"],["close","À regarder"]];
+const items=D.filter(d=>S.filter=="all"||(S.done&&kind(d)==S.filter));
+return `<div class="card"><div class="chips">${fs.map(f=>`<button class="${S.filter==f[0]?"on":""}" onclick="setF('${f[0]}')">${f[1]}</button>`).join("")}</div>
+${items.map(d=>`<button class="item ${S.sel==d.id?"sel":""}" onclick="setSel('${d.id}')"><strong>${d.client}</strong>${badge(d)}<small>${d.id} · ${eur(d.montant)} · ${status(d)}</small></button>`).join("")||'<p class="mut">Aucun dossier dans ce filtre. Lancez l’analyse du lot.</p>'}</div>`}
+function detail(){const d=D.find(x=>x.id==S.sel);
+let h=`<div class="card"><h2>${d.client} <span class="mut">${d.id}</span></h2><div class="mut">Courtier : ${d.courtier} · Statut : ${status(d)}</div></div>`;
+if(!S.done)return h+'<div class="card"><p>Ce dossier vient d’arriver. Cliquez sur « Analyser le lot » pour lancer le contrôle de complétude, la relance, le résumé et le tri.</p></div>';
+h+=`<div class="card"><h2>1. Complétude</h2>${PIECES.map(p=>{const ok=!d.missing.includes(p[0]);return `<div class="row"><span>${p[1]}</span><span>${ok?'<span class="b ok">Présent</span>'+src(p[2]):'<span class="b x">Manquant</span>'}</span></div>`}).join("")}</div>`;
+if(!complete(d))h+=`<div class="card"><h2>2. Relance du courtier</h2><p class="mut">Envoyée automatiquement à la réception (simulation).</p><pre>${relance(d)}</pre></div>`;
+const sm=(k,txt,piece)=>d.missing.includes(piece)?`<span class="b x">Non trouvé</span>`:`<span>${txt}${src(PIECES.find(p=>p[0]==piece)[2])}</span>`;
+h+=`<div class="card"><h2>${complete(d)?"2":"3"}. Résumé en une page</h2>
+<div class="row"><span>Client</span>${sm(0,d.client,"identite")}</div>
+<div class="row"><span>Montant</span>${sm(0,eur(d.montant),"just")}</div>
+<div class="row"><span>Profil</span>${sm(0,d.profil,"quest")}</div>
+<div class="row"><span>Courtier</span><span>${d.courtier}</span></div>
+<h2 style="margin-top:14px">Points d’attention</h2>
+${d.flags.length?d.flags.map(f=>`<div class="row"><span>${f.t}</span>${src(f.p)}</div>`).join(""):'<p class="mut">Aucun point d’attention détecté.</p>'}
+${S.view?`<div class="view"><strong>Page ${S.view} du dossier</strong><br>${extract(d,S.view)}</div>`:'<p class="mut">Cliquez sur un numéro de page pour vérifier la source.</p>'}</div>`;
+const k=kind(d);
+h+=`<div class="card"><h2>Tri et décision</h2><p>${k=="inc"?'<span class="b x">Incomplet</span> en attente des pièces du courtier.':k=="simple"?'<span class="b ok">Simple</span> lecture rapide du résumé.':'<span class="b w">À regarder de près</span> vérifier chaque point d’attention.'}</p>
+<div class="acts"><button class="pri" ${k=="inc"?"disabled":""} onclick="decide('${d.id}','Validé')">Valider</button>
+<button ${k=="inc"?"disabled":""} onclick="decide('${d.id}','Complément demandé')">Demander un complément</button>
+<button ${k=="inc"?"disabled":""} onclick="decide('${d.id}','Refusé')">Refuser</button></div>
+${k=="inc"?'<p class="mut">La décision est possible une fois le dossier complet.</p>':""}${S.dec[d.id]?`<p>Décision enregistrée : <strong>${S.dec[d.id]}</strong></p>`:""}</div>`;
+return h}
+function dash(){const n=D.length,inc=D.filter(d=>!complete(d)).length,sim=D.filter(d=>kind(d)=="simple").length,cl=D.filter(d=>kind(d)=="close").length,val=Object.values(S.dec).filter(v=>v=="Validé").length;
+const pct=x=>Math.round(100*x/n);
+return `<div class="kpi"><div><strong>${n}</strong><span>dossiers dans le lot</span></div>
+<div><strong>${S.done?inc:"–"}</strong><span>incomplets, relancés${S.done?" ("+pct(inc)+" %)":""}</span></div>
+<div><strong>${S.done?sim:"–"}</strong><span>dossiers simples</span></div>
+<div><strong>${S.done?cl:"–"}</strong><span>à regarder de près</span></div>
+<div><strong>${val}</strong><span>contrats validés</span></div></div>
+<div class="card"><h2>Temps de traitement par dossier</h2>
+<div>Avant : 45 min</div><div class="bar"><i style="width:100%"></i></div>
+<div>Cible avec l’outil : 15 min</div><div class="bar"><i style="width:33%"></i></div>
+<p>Sur 1 200 dossiers par semaine, le gain visé est de <strong>600 heures</strong> (1 200 × 30 min), soit l’équivalent de 15 gestionnaires à 40 h.</p>
+<p class="mut">Hypothèse du cahier des charges : un dossier sur trois est incomplet. Dans ce lot : ${S.done?pct(inc)+" %":"à calculer après l’analyse"}. Ces chiffres sont des objectifs, pas des mesures.</p></div>`}
+function jrn(){return `<div class="card"><h2>Journal</h2>${S.log.length?S.log.map(l=>`<div class="row"><span>${l}</span></div>`).join(""):'<p class="mut">Rien pour l’instant. Lancez l’analyse du lot.</p>'}</div>`}
+function draw(){
+$("#nav").innerHTML=[["dossiers","Dossiers"],["dash","Tableau de bord"],["jrn","Journal"]].map(t=>`<button class="${S.tab==t[0]?"on":""}" onclick="setTab('${t[0]}')">${t[1]}</button>`).join("");
+$("#app").innerHTML=S.tab=="dossiers"?`<div class="grid"><div>${list()}</div><div>${detail()}</div></div>`:S.tab=="dash"?dash():jrn()}
+draw();
+</script></body></html>
